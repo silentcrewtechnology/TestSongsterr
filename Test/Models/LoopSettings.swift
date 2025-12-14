@@ -12,5 +12,6 @@ struct LoopSettings {
     let endPosition: Int
     let isEnabled: Bool
     let selectedRow: Int?
+    let stepInterval: TimeInterval
 }
 

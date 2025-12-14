@@ -33,7 +33,7 @@ class MainPresenter: MainPresenting {
     private var positionsCount: Int = 8
     private var loopEnabled: Bool = false
     private var selectedLoopRow: Int? = nil
-    private var settings: LoopSettings = LoopSettings(startPosition: 0, endPosition: 0, isEnabled: false, selectedRow: nil)
+    private var settings: LoopSettings = LoopSettings(startPosition: 0, endPosition: 0, isEnabled: false, selectedRow: nil, stepInterval: 0.5)
     private var cursor: PlaybackCursor?
     private var previousCursor: PlaybackCursor?
     private var isPlaying: Bool = false
@@ -130,14 +130,24 @@ class MainPresenter: MainPresenting {
         }
     }
     
-    func didChangeSpeed(_ speed: Double) {
-        currentSpeed = speed
+    func didChangeSpeed(_ interval: TimeInterval) {
+        currentSpeed = interval
         
+        // Обновляем settings.stepInterval
+        settings = LoopSettings(
+            startPosition: settings.startPosition,
+            endPosition: settings.endPosition,
+            isEnabled: settings.isEnabled,
+            selectedRow: settings.selectedRow,
+            stepInterval: interval
+        )
+        
+        // Если воспроизведение активно, обновляем интервал engine
         if isPlaying {
-            engine.updateInterval(speed)
+            engine.updateInterval(interval)
         }
         
-        view?.updatePlayback(isPlaying, speed: speed)
+        view?.updatePlayback(isPlaying, speed: interval)
     }
     
     // MARK: - Private Methods
@@ -156,7 +166,8 @@ class MainPresenter: MainPresenting {
             startPosition: 0,
             endPosition: 0,
             isEnabled: loopEnabled,
-            selectedRow: selectedLoopRow
+            selectedRow: selectedLoopRow,
+            stepInterval: settings.stepInterval
         )
         view?.updateLoop(settings)
     }
