@@ -11,7 +11,7 @@ protocol MainViewInput: AnyObject {
     func renderRows(_ rows: [[String]])
     func updateLoop(_ settings: LoopSettings)
     func updatePlayback(_ isPlaying: Bool, speed: Double)
-    func movePlayhead(_ cursor: PlaybackCursor)
+    func movePlayhead(to cursor: PlaybackCursor, from previousCursor: PlaybackCursor?)
     func showInputError(_ message: String)
     func clearInputError()
 }

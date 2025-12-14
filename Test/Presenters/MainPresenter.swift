@@ -26,22 +26,40 @@ class MainPresenter: MainPresenting {
     
     weak var view: MainViewInput?
     private let validation: ValidationServicing
+    private let engine: PlaybackEngine
+    private let navigator: PlaybackNavigating
     
     private var rowsCount: Int = 4
     private var positionsCount: Int = 8
     private var loopEnabled: Bool = false
     private var selectedLoopRow: Int? = nil
+    private var settings: LoopSettings = LoopSettings(startPosition: 0, endPosition: 0, isEnabled: false, selectedRow: nil)
+    private var cursor: PlaybackCursor?
+    private var previousCursor: PlaybackCursor?
+    private var isPlaying: Bool = false
+    private var currentSpeed: Double = 0.5
     
     // MARK: - Initialization
     
-    init(view: MainViewInput, validation: ValidationServicing) {
+    init(view: MainViewInput, validation: ValidationServicing, engine: PlaybackEngine, navigator: PlaybackNavigating) {
         self.view = view
         self.validation = validation
+        self.engine = engine
+        self.navigator = navigator
+        
+        setupEngine()
+    }
+    
+    private func setupEngine() {
+        engine.onTick = { [weak self] in
+            self?.handleTick()
+        }
     }
     
     // MARK: - MainPresenting
     
     func viewDidLoad() {
+        updateLoopView()
         renderRows()
     }
     
@@ -61,7 +79,35 @@ class MainPresenter: MainPresenting {
     }
     
     func didTapPlayPause() {
-        // TODO: Реализовать логику play/pause
+        if isPlaying {
+            // Пауза
+            engine.pause()
+            isPlaying = false
+            view?.updatePlayback(false, speed: currentSpeed)
+        } else {
+            // Запуск
+            // Проверка edge case: loopEnabled == true && selectedLoopRow == nil
+            if loopEnabled && selectedLoopRow == nil {
+                view?.showInputError("Выберите строку для Loop")
+                return
+            }
+            
+            view?.clearInputError()
+            
+            // Устанавливаем стартовый cursor
+            if loopEnabled, let selectedRow = selectedLoopRow {
+                cursor = PlaybackCursor(position: 0, row: selectedRow)
+            } else {
+                cursor = PlaybackCursor(position: 0, row: 0)
+            }
+            
+            previousCursor = nil
+            
+            // Запускаем engine
+            engine.start(interval: currentSpeed)
+            isPlaying = true
+            view?.updatePlayback(true, speed: currentSpeed)
+        }
     }
     
     func didToggleLoop(_ enabled: Bool) {
@@ -85,7 +131,13 @@ class MainPresenter: MainPresenting {
     }
     
     func didChangeSpeed(_ speed: Double) {
-        // TODO: Реализовать логику изменения скорости
+        currentSpeed = speed
+        
+        if isPlaying {
+            engine.updateInterval(speed)
+        }
+        
+        view?.updatePlayback(isPlaying, speed: speed)
     }
     
     // MARK: - Private Methods
@@ -100,13 +152,52 @@ class MainPresenter: MainPresenting {
     }
     
     private func updateLoopView() {
-        let settings = LoopSettings(
+        settings = LoopSettings(
             startPosition: 0,
             endPosition: 0,
             isEnabled: loopEnabled,
             selectedRow: selectedLoopRow
         )
         view?.updateLoop(settings)
+    }
+    
+    private func handleTick() {
+        guard let currentCursor = cursor else {
+            engine.stop()
+            isPlaying = false
+            view?.updatePlayback(false, speed: currentSpeed)
+            return
+        }
+        
+        // Вычисляем nextCursor через navigator
+        let loopRow = loopEnabled ? selectedLoopRow : nil
+        guard let nextCursor = navigator.nextCursor(
+            from: currentCursor,
+            positionsCount: positionsCount,
+            rowsCount: rowsCount,
+            loopRow: loopRow
+        ) else {
+            // Достигли конца - останавливаем
+            engine.stop()
+            isPlaying = false
+            view?.updatePlayback(false, speed: currentSpeed)
+            
+            // Очищаем playhead в предыдущей строке
+            if let prev = previousCursor, prev.row >= 0, prev.row < rowsCount {
+                // Скрываем playhead в предыдущей строке
+                view?.movePlayhead(to: PlaybackCursor(position: -1, row: prev.row), from: prev)
+            }
+            cursor = nil
+            previousCursor = nil
+            return
+        }
+        
+        // Сохраняем previousCursor, обновляем cursor
+        previousCursor = currentCursor
+        cursor = nextCursor
+        
+        // Вызываем view.movePlayhead
+        view?.movePlayhead(to: nextCursor, from: previousCursor)
     }
 }
 

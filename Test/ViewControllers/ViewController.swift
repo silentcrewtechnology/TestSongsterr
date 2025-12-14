@@ -19,7 +19,9 @@ class ViewController: UIViewController {
     
     private lazy var presenter: MainPresenting = {
         let validation = ValidationService()
-        return MainPresenter(view: self, validation: validation)
+        let engine = TimerPlaybackEngine()
+        let navigator = PlaybackNavigator()
+        return MainPresenter(view: self, validation: validation, engine: engine, navigator: navigator)
     }()
     
     // MARK: - UI Components
@@ -176,13 +178,31 @@ extension ViewController: MainViewInput {
         playbackControlsView.setSpeed(speed)
     }
     
-    func movePlayhead(_ cursor: PlaybackCursor) {
-        // TODO: Реализовать перемещение playhead
-        // Обновить ячейку с индексом cursor.row
-        if cursor.row < rowsCount {
-            let indexPath = IndexPath(row: cursor.row, section: 0)
+    func movePlayhead(to cursor: PlaybackCursor, from previousCursor: PlaybackCursor?) {
+        // Обновляем только затронутые ячейки (prev и current) если они видимы
+        var indexPathsToUpdate: [IndexPath] = []
+        
+        // Предыдущая ячейка
+        if let prev = previousCursor, prev.row >= 0, prev.row < rowsCount {
+            indexPathsToUpdate.append(IndexPath(row: prev.row, section: 0))
+        }
+        
+        // Текущая ячейка
+        if cursor.row >= 0, cursor.row < rowsCount {
+            indexPathsToUpdate.append(IndexPath(row: cursor.row, section: 0))
+        }
+        
+        // Убираем дубликаты
+        indexPathsToUpdate = Array(Set(indexPathsToUpdate))
+        
+        // Обновляем только видимые ячейки через cellForRow
+        for indexPath in indexPathsToUpdate {
             if let cell = tableView.cellForRow(at: indexPath) as? MeasureRowCell {
-                cell.configure(positionsCount: positionsCount, playhead: cursor.position, isSelectedRow: false)
+                let isCurrentRow = indexPath.row == cursor.row
+                let playheadPosition: Int? = isCurrentRow ? (cursor.position >= 0 ? cursor.position : nil) : nil
+                let isSelected = currentSelectedLoopRow == indexPath.row
+                
+                cell.configure(positionsCount: positionsCount, playhead: playheadPosition, isSelectedRow: isSelected)
             }
         }
     }
