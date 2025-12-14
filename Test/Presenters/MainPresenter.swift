@@ -29,6 +29,8 @@ class MainPresenter: MainPresenting {
     
     private var rowsCount: Int = 4
     private var positionsCount: Int = 8
+    private var loopEnabled: Bool = false
+    private var selectedLoopRow: Int? = nil
     
     // MARK: - Initialization
     
@@ -63,11 +65,23 @@ class MainPresenter: MainPresenting {
     }
     
     func didToggleLoop(_ enabled: Bool) {
-        // TODO: Реализовать логику переключения loop
+        loopEnabled = enabled
+        
+        if !loopEnabled {
+            selectedLoopRow = nil
+        } else {
+            // При включении loop, selectedRow пока nil
+            selectedLoopRow = nil
+        }
+        
+        updateLoopView()
     }
     
     func didSelectRow(_ index: Int) {
-        // TODO: Реализовать логику выбора строки
+        if loopEnabled {
+            selectedLoopRow = index
+            updateLoopView()
+        }
     }
     
     func didChangeSpeed(_ speed: Double) {
@@ -83,6 +97,16 @@ class MainPresenter: MainPresenting {
             Array(repeating: "", count: positionsCount)
         }
         view?.renderRows(rows)
+    }
+    
+    private func updateLoopView() {
+        let settings = LoopSettings(
+            startPosition: 0,
+            endPosition: 0,
+            isEnabled: loopEnabled,
+            selectedRow: selectedLoopRow
+        )
+        view?.updateLoop(settings)
     }
 }
 

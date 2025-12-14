@@ -11,5 +11,6 @@ struct LoopSettings {
     let startPosition: Int
     let endPosition: Int
     let isEnabled: Bool
+    let selectedRow: Int?
 }
 

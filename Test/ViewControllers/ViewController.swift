@@ -15,6 +15,7 @@ class ViewController: UIViewController {
     private var rowsCount: Int = 4
     private var positionsCount: Int = 8
     private var rowsData: [[String]] = []
+    private var currentSelectedLoopRow: Int? = nil
     
     private lazy var presenter: MainPresenting = {
         let validation = ValidationService()
@@ -110,8 +111,11 @@ extension ViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: MeasureRowCell.identifier, for: indexPath) as! MeasureRowCell
         
+        // Проверяем, является ли эта строка выбранной для loop
+        let isSelected = currentSelectedLoopRow == indexPath.row
+        
         // Конфигурируем ячейку с данными из rowsData
-        cell.configure(positionsCount: positionsCount, playhead: nil, isSelectedRow: false)
+        cell.configure(positionsCount: positionsCount, playhead: nil, isSelectedRow: isSelected)
         
         return cell
     }
@@ -139,9 +143,32 @@ extension ViewController: MainViewInput {
             positionsCount = firstRow.count
         }
         tableView.reloadData()
+    }
     
     func updateLoop(_ settings: LoopSettings) {
-        // TODO: Реализовать обновление настроек цикла
+        let previousSelectedRow = currentSelectedLoopRow
+        currentSelectedLoopRow = settings.selectedRow
+        
+        // Обновляем состояние кнопки Loop в PlaybackControlsView
+        playbackControlsView.setLoopEnabled(settings.isEnabled)
+        
+        // Обновляем видимые ячейки через reloadRows для старой и новой выбранной строки
+        var indexPathsToReload: [IndexPath] = []
+        
+        if let previousRow = previousSelectedRow, previousRow >= 0, previousRow < rowsCount {
+            indexPathsToReload.append(IndexPath(row: previousRow, section: 0))
+        }
+        
+        if let newRow = currentSelectedLoopRow, newRow >= 0, newRow < rowsCount {
+            indexPathsToReload.append(IndexPath(row: newRow, section: 0))
+        }
+        
+        // Убираем дубликаты
+        indexPathsToReload = Array(Set(indexPathsToReload))
+        
+        if !indexPathsToReload.isEmpty {
+            tableView.reloadRows(at: indexPathsToReload, with: .none)
+        }
     }
     
     func updatePlayback(_ isPlaying: Bool, speed: Double) {
