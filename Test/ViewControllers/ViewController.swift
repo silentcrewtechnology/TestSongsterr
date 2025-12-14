@@ -10,12 +10,22 @@ import SnapKit
 
 class ViewController: UIViewController {
     
+    // MARK: - Properties
+    
+    private var rowsCount: Int = 4
+    private var positionsCount: Int = 8
+    
     // MARK: - UI Components
     
     private lazy var settingsPanelView: SettingsPanelView = {
         let view = SettingsPanelView()
         view.onApply = { [weak self] rowsText, positionsText in
-            print("Rows Count: \(rowsText), Positions Count: \(positionsText)")
+            guard let self = self else { return }
+            if let rows = Int(rowsText), let positions = Int(positionsText) {
+                self.rowsCount = rows
+                self.positionsCount = positions
+                self.tableView.reloadData()
+            }
         }
         return view
     }()
@@ -37,7 +47,11 @@ class ViewController: UIViewController {
     private lazy var tableView: UITableView = {
         let tableView = UITableView()
         tableView.backgroundColor = .systemBackground
-        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "Cell")
+        tableView.register(MeasureRowCell.self, forCellReuseIdentifier: MeasureRowCell.identifier)
+        tableView.dataSource = self
+        tableView.delegate = self
+        tableView.rowHeight = 60 // 20 (высота строки) + 40 (расстояние между строками)
+        tableView.separatorStyle = .none
         return tableView
     }()
     
@@ -81,6 +95,34 @@ class ViewController: UIViewController {
             make.leading.trailing.equalToSuperview()
             make.bottom.equalTo(view.safeAreaLayoutGuide)
         }
+    }
+}
+
+// MARK: - UITableViewDataSource
+
+extension ViewController: UITableViewDataSource {
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return rowsCount
+    }
+    
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: MeasureRowCell.identifier, for: indexPath) as! MeasureRowCell
+        
+        // Временно: playhead на первой позиции первой строки, selected на первой строке
+        let playhead: Int? = indexPath.row == 0 ? 0 : nil
+        let isSelected = indexPath.row == 0
+        
+        cell.configure(positionsCount: positionsCount, playhead: playhead, isSelectedRow: isSelected)
+        
+        return cell
+    }
+}
+
+// MARK: - UITableViewDelegate
+
+extension ViewController: UITableViewDelegate {
+    func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
+        return 60 // 20 (высота строки) + 40 (расстояние между строками)
     }
 }
 
