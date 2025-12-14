@@ -22,6 +22,15 @@ class ViewController: UIViewController {
     
     private lazy var playbackControlsView: PlaybackControlsView = {
         let view = PlaybackControlsView()
+        view.onPlayPause = { [weak self] in
+            print("Play/Pause tapped")
+        }
+        view.onLoopToggle = { [weak self] isEnabled in
+            print("Loop toggled: \(isEnabled)")
+        }
+        view.onSpeedChanged = { [weak self] speed in
+            print("Speed changed: \(speed)")
+        }
         return view
     }()
     
@@ -64,7 +73,6 @@ class ViewController: UIViewController {
         playbackControlsView.snp.makeConstraints { make in
             make.top.equalTo(settingsPanelView.snp.bottom)
             make.leading.trailing.equalToSuperview()
-            make.height.equalTo(100) // Временная высота, можно будет настроить позже
         }
         
         // UITableView снизу, закреплен до safeArea
