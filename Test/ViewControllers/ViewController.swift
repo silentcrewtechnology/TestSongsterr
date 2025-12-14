@@ -8,6 +8,14 @@
 import UIKit
 import SnapKit
 
+#if DEBUG
+func debugLog(_ message: String) {
+    print("[DEBUG] \(message)")
+}
+#else
+func debugLog(_ message: String) {}
+#endif
+
 class ViewController: UIViewController {
     
     // MARK: - Properties
@@ -213,6 +221,35 @@ extension ViewController: MainViewInput {
     
     func clearInputError() {
         settingsPanelView.setError(nil)
+    }
+    
+    func clearPlayhead(at rows: [Int]) {
+        debugLog("clearPlayhead: rows=\(rows)")
+        
+        var indexPathsToUpdate: [IndexPath] = []
+        
+        for row in rows {
+            guard row >= 0, row < rowsCount else {
+                debugLog("clearPlayhead: skipping invalid row \(row)")
+                continue
+            }
+            
+            indexPathsToUpdate.append(IndexPath(row: row, section: 0))
+        }
+        
+        // Убираем дубликаты
+        indexPathsToUpdate = Array(Set(indexPathsToUpdate))
+        
+        debugLog("clearPlayhead: updating \(indexPathsToUpdate.count) visible cells")
+        
+        // Обновляем только видимые ячейки через cellForRow
+        for indexPath in indexPathsToUpdate {
+            if let cell = tableView.cellForRow(at: indexPath) as? MeasureRowCell {
+                let isSelected = currentSelectedLoopRow == indexPath.row
+                cell.configure(positionsCount: positionsCount, playhead: nil, isSelectedRow: isSelected)
+                debugLog("clearPlayhead: cleared playhead at row \(indexPath.row)")
+            }
+        }
     }
 }
 
