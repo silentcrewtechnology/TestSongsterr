@@ -14,18 +14,19 @@ class ViewController: UIViewController {
     
     private var rowsCount: Int = 4
     private var positionsCount: Int = 8
+    private var rowsData: [[String]] = []
+    
+    private lazy var presenter: MainPresenting = {
+        let validation = ValidationService()
+        return MainPresenter(view: self, validation: validation)
+    }()
     
     // MARK: - UI Components
     
     private lazy var settingsPanelView: SettingsPanelView = {
         let view = SettingsPanelView()
         view.onApply = { [weak self] rowsText, positionsText in
-            guard let self = self else { return }
-            if let rows = Int(rowsText), let positions = Int(positionsText) {
-                self.rowsCount = rows
-                self.positionsCount = positions
-                self.tableView.reloadData()
-            }
+            self?.presenter.didTapApply(rowsText: rowsText, positionsText: positionsText)
         }
         return view
     }()
@@ -33,13 +34,13 @@ class ViewController: UIViewController {
     private lazy var playbackControlsView: PlaybackControlsView = {
         let view = PlaybackControlsView()
         view.onPlayPause = { [weak self] in
-            print("Play/Pause tapped")
+            self?.presenter.didTapPlayPause()
         }
         view.onLoopToggle = { [weak self] isEnabled in
-            print("Loop toggled: \(isEnabled)")
+            self?.presenter.didToggleLoop(isEnabled)
         }
         view.onSpeedChanged = { [weak self] speed in
-            print("Speed changed: \(speed)")
+            self?.presenter.didChangeSpeed(speed)
         }
         return view
     }()
@@ -60,6 +61,7 @@ class ViewController: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         setupUI()
+        presenter.viewDidLoad()
     }
     
     // MARK: - Setup
@@ -108,11 +110,8 @@ extension ViewController: UITableViewDataSource {
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(withIdentifier: MeasureRowCell.identifier, for: indexPath) as! MeasureRowCell
         
-        // Временно: playhead на первой позиции первой строки, selected на первой строке
-        let playhead: Int? = indexPath.row == 0 ? 0 : nil
-        let isSelected = indexPath.row == 0
-        
-        cell.configure(positionsCount: positionsCount, playhead: playhead, isSelectedRow: isSelected)
+        // Конфигурируем ячейку с данными из rowsData
+        cell.configure(positionsCount: positionsCount, playhead: nil, isSelectedRow: false)
         
         return cell
     }
@@ -123,6 +122,50 @@ extension ViewController: UITableViewDataSource {
 extension ViewController: UITableViewDelegate {
     func tableView(_ tableView: UITableView, heightForRowAt indexPath: IndexPath) -> CGFloat {
         return 60 // 20 (высота строки) + 40 (расстояние между строками)
+    }
+    
+    func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        presenter.didSelectRow(indexPath.row)
+    }
+}
+
+// MARK: - MainViewInput
+
+extension ViewController: MainViewInput {
+    func renderRows(_ rows: [[String]]) {
+        rowsData = rows
+        rowsCount = rows.count
+        if let firstRow = rows.first {
+            positionsCount = firstRow.count
+        }
+        tableView.reloadData()
+    
+    func updateLoop(_ settings: LoopSettings) {
+        // TODO: Реализовать обновление настроек цикла
+    }
+    
+    func updatePlayback(_ isPlaying: Bool, speed: Double) {
+        playbackControlsView.setPlaying(isPlaying)
+        playbackControlsView.setSpeed(speed)
+    }
+    
+    func movePlayhead(_ cursor: PlaybackCursor) {
+        // TODO: Реализовать перемещение playhead
+        // Обновить ячейку с индексом cursor.row
+        if cursor.row < rowsCount {
+            let indexPath = IndexPath(row: cursor.row, section: 0)
+            if let cell = tableView.cellForRow(at: indexPath) as? MeasureRowCell {
+                cell.configure(positionsCount: positionsCount, playhead: cursor.position, isSelectedRow: false)
+            }
+        }
+    }
+    
+    func showInputError(_ message: String) {
+        settingsPanelView.setError(message)
+    }
+    
+    func clearInputError() {
+        settingsPanelView.setError(nil)
     }
 }
 
