@@ -68,10 +68,35 @@ class MainPresenter: MainPresenting {
         
         switch result {
         case .success(let values):
+            // Применяем новую settings
             rowsCount = values.rows
             positionsCount = values.positions
+            
+            // Если воспроизведение активно, останавливаем
+            if isPlaying {
+                engine.stop()
+                isPlaying = false
+                view?.updatePlayback(false, speed: currentSpeed)
+            }
+            
+            // Сбрасываем cursor в (0,0)
+            cursor = PlaybackCursor(position: 0, row: 0)
+            
+            // Очищаем/сбрасываем отображение playhead (скрываем предыдущий, если был)
+            if let prev = previousCursor {
+                let clearCursor = PlaybackCursor(position: -1, row: prev.row)
+                view?.movePlayhead(to: clearCursor, from: prev)
+            }
+            previousCursor = nil
+            
+            // Сбрасываем selectedLoopRow (чтобы не ссылаться на старый индекс после изменения rowsCount)
+            selectedLoopRow = nil
+            
             view?.clearInputError()
+            
+            // Обновляем view
             renderRows()
+            updateLoopView()
             
         case .failure(let error):
             view?.showInputError(error.localizedDescription)
